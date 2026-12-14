@@ -17,10 +17,17 @@ function readServiceAccount() {
   }
   let raw = (env.FIREBASE_SERVICE_ACCOUNT || '').trim();
   if (!raw) throw new SetupError('Kredensial Firebase belum diisi di Netlify: isi FIREBASE_SERVICE_ACCOUNT (atau FIREBASE_PROJECT_ID + FIREBASE_CLIENT_EMAIL + FIREBASE_PRIVATE_KEY) lalu deploy ulang.');
-  if (!raw.startsWith('{')) { try { raw = Buffer.from(raw, 'base64').toString('utf8'); } catch { /* biarkan */ } }
+  raw = raw.replace(/^\uFEFF/, '').trim();
+  // toleransi salah tempel: dibungkus tanda kutip (" atau ') di awal & akhir
+  if (/^(["'`]).*\1$/s.test(raw)) raw = raw.slice(1, -1).trim();
+  if (!raw.startsWith('{') && !raw.includes('{')) { try { raw = Buffer.from(raw, 'base64').toString('utf8').trim(); } catch { /* biarkan */ } }
+  // buang teks sebelum { pertama / sesudah } terakhir (mis. sisa komentar atau nama variabel ikut tertempel)
+  const a = raw.indexOf('{'); const b = raw.lastIndexOf('}');
+  if (a > -1 && b > a) raw = raw.slice(a, b + 1);
   let sa;
-  try { sa = JSON.parse(raw); }
-  catch { try { sa = JSON.parse(raw.replace(/\r?\n/g, '\\n')); } catch { throw new SetupError('FIREBASE_SERVICE_ACCOUNT bukan JSON yang valid. Tempel ulang seluruh isi file service account (diawali { dan diakhiri }).'); } }
+  const attempts = [raw, raw.replace(/\r?\n/g, '\\n'), raw.replace(/\\"/g, '"')];
+  for (const t of attempts) { try { sa = JSON.parse(t); if (typeof sa === 'string') sa = JSON.parse(sa); if (sa && typeof sa === 'object') break; } catch { sa = null; } }
+  if (!sa) throw new SetupError('FIREBASE_SERVICE_ACCOUNT bukan JSON yang valid. Tempel ulang seluruh isi file service account (diawali { dan diakhiri }), atau pakai tiga variabel: FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY.');
   if (!sa.private_key || !sa.client_email) throw new SetupError('FIREBASE_SERVICE_ACCOUNT tidak lengkap (private_key / client_email tidak ada).');
   sa.private_key = String(sa.private_key).replace(/\\n/g, '\n');
   return sa;

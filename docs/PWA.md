@@ -25,4 +25,4 @@ Semua perubahan (produk, stok, harga, pesanan, akun) disimpan ke Firebase yang s
 `.github/workflows/android-apk.yml` + `capacitor.config.json` membuat APK pembungkus yang memuat situs live (`server.url`).
 1. GitHub repo → Settings → Secrets and variables → Actions → **Variables** → `SITE_URL` = `https://domain-tokomu.com`.
 2. Actions → **Build APK Android** → Run workflow → unduh `app-debug.apk` dari Artifacts → pasang di Android (izinkan sumber tidak dikenal).
-Catatan: APK debug cukup untuk dipakai sendiri/tim; untuk Play Store perlu APK/AAB release bertanda tangan + ikon native (`@capacitor/assets`). Aplikasi butuh internet. Workflow ini belum saya jalankan (tidak ada Android SDK di lingkungan saya), jadi kemungkinan perlu penyesuaian kecil pada run pertama.
+Catatan: APK debug cukup untuk dipakai sendiri/tim; untuk Play Store perlu APK/AAB release bertanda tangan + ikon native (`@capacitor/assets`). Aplikasi butuh internet. Workflow memakai Node 24 + Java 21 (syarat Capacitor 9).
