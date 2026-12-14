@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useEffect, useState } from 'react';
 import { collection, limit, onSnapshot, orderBy, query, where } from 'firebase/firestore';
 import { X } from 'lucide-react';
@@ -43,13 +44,14 @@ export function Modal({ title, onClose, children, wide }) {
     const prev = document.body.style.overflow; document.body.style.overflow = 'hidden';
     return () => { document.removeEventListener('keydown', k); document.body.style.overflow = prev; };
   }, [onClose]);
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+  return createPortal(
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/45 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-modal="true" className={`flex max-h-[92dvh] w-full animate-sheetUp flex-col rounded-t-3xl bg-white sm:max-h-[90vh] sm:animate-fadeUp sm:rounded-2xl ${wide ? 'sm:max-w-2xl' : 'sm:max-w-md'}`}>
         <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-5 py-4"><h3 className="font-bold">{title}</h3><button onClick={onClose} aria-label="Tutup" className="-mr-2 rounded-lg p-2 text-slate-400"><X size={20} /></button></div>
         <div className="overflow-y-auto overscroll-contain px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
