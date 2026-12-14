@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="/logo.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#6D45E8" />
+    <meta name="description" content="NEXORA STORE — kebutuhan digital, beres di Nexora." />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="NEXORA" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <style>
+      #splash{position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#F5F3FF;transition:opacity .35s ease}
+      #splash.hide{opacity:0;pointer-events:none}#splash img{width:84px;height:84px;object-fit:contain;animation:p 1.2s ease-in-out infinite}
+      #splash b{font:800 18px Inter,system-ui,sans-serif;color:#14112B;letter-spacing:.04em}
+      @keyframes p{50%{transform:scale(1.08)}}
+    </style>
+    <title>Nexora Store — Kebutuhan digital, beres di Nexora</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <div id="splash"><img src="/logo.png" alt="" /><b>NEXORA STORE</b></div>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

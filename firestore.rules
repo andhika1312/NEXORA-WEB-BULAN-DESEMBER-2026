@@ -1,0 +1,85 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- identitas & izin (dibaca dari users/{uid}, yang HANYA bisa ditulis server) ----------
+    function signedIn() { return request.auth != null && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
+    function me()       { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function role()     { return signedIn() ? me().role.lower() : 'none'; }
+    function active()   { return signedIn() && me().get('active', true) == true; }
+    function isDev()    { return active() && role() == 'devweb'; }
+    function isReseller() { return active() && role() == 'reseller'; }
+    function isSeller() { return active() && role() == 'seller'; }
+    function isCustomer() { return active() && role() == 'customer'; }
+    // Izin Team. Staff tanpa field `permissions` = perilaku lama (4 izin di bawah).
+    function perm(k) {
+      return active() && (role() == 'devweb' || (role() == 'staff' && (
+        me().get('permissions', null) == null
+          ? k in ['orders.view', 'orders.manage', 'products.view', 'products.stock']
+          : me().permissions.get(k, false) == true)));
+    }
+
+    // ---------- katalog ----------
+    match /products/{id} {
+      allow read: if true;
+      // membuat produk butuh izin info + harga; hapus hanya Founder
+      allow create: if isDev() || (perm('products.edit') && perm('products.price'));
+      allow delete: if isDev();
+      // setiap kelompok field dijaga izinnya sendiri-sendiri (yang dibandingkan hanya field yang BERUBAH)
+      allow update: if isDev()
+        || (perm('products.stock') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock', 'active', 'updatedAt']))
+        || (perm('products.edit')  && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['price', 'discount', 'variants'])
+              && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['stock', 'active']) || perm('products.stock')))
+        || (perm('products.price') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['price', 'discount', 'variants', 'updatedAt']));
+    }
+    // Harga & diskon SELLER: tidak boleh bocor ke pelanggan, jadi tidak ditaruh di dokumen produk yang publik.
+    // Satu produk tetap satu dokumen; ini hanya tabel harga tambahan berkunci ID produk yang sama.
+    match /sellerPrices/{id} {
+      allow read: if isSeller() || perm('products.price') || perm('sellers.view');
+      allow write: if perm('products.price');
+    }
+    // Modal (harga beli) untuk laporan keuntungan: hanya Founder / izin finance.profit. Seller tidak boleh baca.
+    match /productCosts/{id} { allow read, write: if perm('finance.profit'); }
+    match /productFiles/{id} { allow read, write: if isDev(); }   // tautan file berbayar
+    match /categories/{id}   { allow read: if true; allow write: if isDev(); }
+    match /settings/{id}     { allow read: if true; allow write: if isDev(); }
+
+    // ---------- pesanan ----------
+    match /orderSecrets/{id} { allow read, write: if false; }     // hanya server (Admin SDK)
+    match /orders/{id} {
+      allow get: if true;   // ID dokumen acak (20 karakter) sehingga tidak bisa ditebak; dipakai halaman bayar/invoice pembeli
+      allow list: if perm('orders.view')
+        || (perm('sellers.view') && resource.data.buyerRole == 'seller')
+        || (isReseller() && resource.data.type == 'regular')
+        || ((isSeller() || isCustomer()) && resource.data.buyerUid == request.auth.uid);   // seller/customer hanya melihat pesanannya sendiri
+      // Pembuatan, perubahan status, pembatalan & stok SEMUA lewat Netlify Functions (Admin SDK).
+      // Satu-satunya tulis dari browser: pemroses pesanan (reseller) "mengambil" pesanan reguler, secara atomik.
+      allow create, delete: if false;
+      allow update: if isReseller() && resource.data.type == 'regular'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['claimedBy', 'claimedByName', 'claimedAt', 'updatedAt'])
+        && request.resource.data.claimedBy == request.auth.uid
+        && (resource.data.get('claimedBy', null) == null || resource.data.claimedBy == request.auth.uid);
+    }
+
+    // ---------- pengguna & aktivitas ----------
+    match /users/{uid} {
+      // ditulis hanya oleh server (manage-user). Pengguna membaca dokumennya sendiri; Founder semua; Team berizin sellers.view hanya seller.
+      allow read: if request.auth != null && (request.auth.uid == uid || isDev() || (perm('sellers.view') && resource.data.role == 'seller'));
+      allow write: if false;
+    }
+    match /activity/{id} {
+      allow read: if perm('activity.view');
+      // log dari browser (mis. ubah produk) hanya boleh atas nama diri sendiri; tidak bisa diubah/dihapus
+      allow create: if signedIn() && active() && role() in ['devweb', 'staff']
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['actorUid', 'actorName', 'role', 'action', 'target', 'ms']);
+      allow update, delete: if false;
+    }
+    // ---------- poin & hadiah (saldo poin hanya ditulis server) ----------
+    match /rewards/{id} { allow read: if true; allow write: if perm('rewards.manage'); }
+    match /redemptions/{id} { allow read: if (request.auth != null && resource.data.uid == request.auth.uid) || perm('rewards.manage'); allow write: if false; }
+    match /pointLedger/{id} { allow read: if (request.auth != null && resource.data.uid == request.auth.uid) || isDev(); allow write: if false; }
+    // resetRequests: tanpa aturan = ditolak untuk semua klien (hanya server)
+    match /meta/{id} { allow read, write: if false; }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "appId": "id.nexora.store",
+  "appName": "NEXORA STORE",
+  "webDir": "dist",
+  "server": {
+    "url": "https://GANTI-DENGAN-DOMAIN-TOKOMU",
+    "androidScheme": "https",
+    "cleartext": false
+  }
+}

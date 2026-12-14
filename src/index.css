@@ -1,0 +1,20 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body { @apply bg-canvas font-sans text-ink antialiased; -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
+/* tinggi layar penuh yang benar di HP (bar alamat) */
+#root { min-height: 100dvh; }
+/* area aman (notch / gesture bar) saat dipasang sebagai aplikasi */
+.safe-b { padding-bottom: env(safe-area-inset-bottom); }
+.safe-t { padding-top: env(safe-area-inset-top); }
+/* mencegah overflow horizontal tak sengaja; tabel lebar tetap bisa digulir di wadahnya sendiri */
+html, body { max-width: 100%; overflow-x: hidden; }
+img { max-width: 100%; }
+
+.skeleton { position: relative; overflow: hidden; background: #ECE8FA; }
+.skeleton::after { content: ''; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgba(255,255,255,.65), transparent); animation: shimmer 1.3s infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
+}

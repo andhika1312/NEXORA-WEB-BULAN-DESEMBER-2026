@@ -1,0 +1,27 @@
+name: Build APK Android
+# Jalankan manual: GitHub → Actions → "Build APK Android" → Run workflow. APK ada di bagian Artifacts.
+# Syarat: Settings → Secrets and variables → Actions → Variables → SITE_URL = https://domain-tokomu.com
+on:
+  workflow_dispatch:
+  push:
+    tags: ['apk-*']
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci
+      - name: Atur alamat situs ke konfigurasi aplikasi
+        run: |
+          test -n "${{ vars.SITE_URL }}" || (echo "Isi variable SITE_URL dulu" && exit 1)
+          node -e "const f='capacitor.config.json',c=JSON.parse(require('fs').readFileSync(f));c.server.url='${{ vars.SITE_URL }}';require('fs').writeFileSync(f,JSON.stringify(c,null,2))"
+      - run: mkdir -p dist && cp public/offline.html dist/index.html   # Capacitor butuh folder webDir; isi aplikasi dimuat dari SITE_URL
+      - run: npx cap add android
+      - run: npx cap sync android
+      - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with: { name: nexora-store-apk, path: android/app/build/outputs/apk/debug/app-debug.apk }
